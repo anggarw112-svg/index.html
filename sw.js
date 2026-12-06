@@ -1,4 +1,4 @@
-const CACHE='amstream-v3';
+const CACHE='amstream-v4';
 const SHELL=['/','/index.html','/manifest.webmanifest','/icon.svg'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).catch(()=>{}));
