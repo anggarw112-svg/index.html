@@ -268,7 +268,7 @@ async function render(){
   document.getElementById('brandSub').textContent=show?(isAdmin()?'panel leader':'portal karyawan'):'Digital Platform & Marketing';
   const v=document.getElementById('view');
   if(!sess){v.innerHTML=viewLogin();bindLogin();return}
-  if(!prof){v.innerHTML='<div class="banner">akun ini belum punya profil. minta leader membuatkan.</div>';return}
+  if(!prof){v.innerHTML='<div class="banner">akun ini belum punya profil.</div><button class="btn" id="lgOut">keluar</button>';document.getElementById('lgOut').onclick=async()=>{try{await call('/auth/v1/logout',{method:'POST'})}catch(e){}sess=null;localStorage.removeItem(SSK);render()};return}
   await loadAll();prune();
   const list=isAdmin()?ADMIN_TABS:EMP_TABS;if(!list.some(t=>t[0]===tab))tab=list[0][0];
   tabsEl.innerHTML=list.map(t=>`<button data-tab="${t[0]}" class="mono ${tab===t[0]?'active':''}">${t[1]}</button>`).join('');
