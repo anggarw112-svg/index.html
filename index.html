@@ -229,7 +229,6 @@ async function prune(){
 const online=id=>{const a=D.att.filter(x=>x.employee===id&&x.at.slice(0,10)===todayISO()).sort((p,q)=>p.at.localeCompare(q.at));return a.length?a[a.length-1].kind==='masuk':false};
 const logToday=()=>{const m={};D.att.filter(a=>a.at.slice(0,10)===todayISO()).forEach(a=>{m[a.employee]=m[a.employee]||{id:a.employee,name:(empOf(a.employee)||{}).full_name||'—',in:null,out:null};if(a.kind==='masuk')m[a.employee].in=hhmm(a.at);else m[a.employee].out=hhmm(a.at)});return Object.values(m)};
 function dijadwalkan(id){const t=todayISO();return D.shift.some(s=>s.employee===id&&s.start_date<=t&&s.end_date>=t)}
-async function record(id,kind){
   let busy=false;
 function buzz(p){try{navigator.vibrate(p)}catch(e){}}
 async function notify(t,b){
