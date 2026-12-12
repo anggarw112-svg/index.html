@@ -230,12 +230,26 @@ const online=id=>{const a=D.att.filter(x=>x.employee===id&&x.at.slice(0,10)===to
 const logToday=()=>{const m={};D.att.filter(a=>a.at.slice(0,10)===todayISO()).forEach(a=>{m[a.employee]=m[a.employee]||{id:a.employee,name:(empOf(a.employee)||{}).full_name||'—',in:null,out:null};if(a.kind==='masuk')m[a.employee].in=hhmm(a.at);else m[a.employee].out=hhmm(a.at)});return Object.values(m)};
 function dijadwalkan(id){const t=todayISO();return D.shift.some(s=>s.employee===id&&s.start_date<=t&&s.end_date>=t)}
 async function record(id,kind){
-  if(!id)return;
-  if(!dijadwalkan(id)){err='tidak ada jadwal kerja hari ini, absen dikunci.';render();return}
+  let busy=false;
+function buzz(p){try{navigator.vibrate(p)}catch(e){}}
+async function notify(t,b){
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  try{const r=await navigator.serviceWorker.ready;r.showNotification(t,{body:b,icon:'icon.png',badge:'icon.png',vibrate:[90,60,90]})}catch(e){}
+}
+async function record(id,kind){
+  if(!id||busy)return;
+  if(!dijadwalkan(id)){err='tidak ada jadwal kerja hari ini, absen dikunci.';buzz([140]);render();return}
   const on=online(id);
-  if(kind==='masuk'&&on){err='sudah tercatat masuk.';render();return}
-  if(kind==='keluar'&&!on){err='belum tercatat masuk.';render();return}
-  try{await db.post('attendance',{employee:id,kind})}catch(e){err=e.message}
+  if(kind==='masuk'&&on){err='sudah tercatat masuk, tidak bisa dua kali.';buzz([140]);render();return}
+  if(kind==='keluar'&&!on){err='belum tercatat masuk.';buzz([140]);render();return}
+  busy=true;
+  document.querySelectorAll('[data-clock-in],[data-clock-out],[data-clock-in2],[data-clock-out2]').forEach(b=>b.disabled=true);
+  try{
+    await db.post('attendance',{employee:id,kind});
+    buzz([40,50,40]);
+    notify(kind==='masuk'?'Absen masuk':'Absen keluar',(empOf(id)||{}).full_name+' · '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){err=e.message;buzz([140])}
+  busy=false;
   render();
 }
 function renderBar(){
@@ -252,6 +266,9 @@ function renderBar(){
     const on=online(myId());
     bar.innerHTML=`<span class="tag mono">ABSEN</span><span style="font-size:12px">${esc(prof.full_name)}</span><button class="btn-in mono" data-clock-in>MASUK</button><button class="btn-out mono" data-clock-out>KELUAR</button><span class="mono" id="meState" style="font-size:10px;margin-left:auto"></span>`;
     const st=document.getElementById('meState');st.textContent=on?'tercatat masuk':'belum absen hari ini';st.style.color=on?'var(--lime)':'var(--mut)';
+    const onNow=isAdmin()?online(meSel):online(myId());
+  if(onNow)document.querySelectorAll('[data-clock-in]').forEach(b=>b.disabled=true);
+  else document.querySelectorAll('[data-clock-out]').forEach(b=>b.disabled=true);
   }
   document.querySelectorAll('[data-clock-in]').forEach(b=>b.onclick=()=>record(isAdmin()?meSel:myId(),'masuk'));
   document.querySelectorAll('[data-clock-out]').forEach(b=>b.onclick=()=>record(isAdmin()?meSel:myId(),'keluar'));
@@ -406,12 +423,12 @@ function viewHadir(){
   <div class="note mono" style="border:none;text-align:left;padding:0;margin-top:10px">dihitung dari tanggal 1. riwayat bulan lalu terhapus setelah dua bulan.</div></div>`;
 }
 function viewAkun(){return `<div class="panel"><h3 class="mono">AKUN SAYA</h3><div class="mono" style="font-size:11px;color:var(--mut);margin-bottom:10px">${esc(prof.full_name)} · ${esc(prof.role)}</div>
-<div><span class="lbl-sm mono">SANDI BARU</span><input type="password" id="acNew"></div><div class="warn mono" id="acWarn"></div><button class="btn" data-saveac>simpan sandi</button></div>`}
+<div><span class="lbl-sm mono">SANDI BARU</span><input type="password" id="acNew"></div><div class="warn mono" id="acWarn"></div><button class="btn" data-saveac>simpan sandi</button><div class="row" style="margin-top:8px"><button class="ghost" data-notif>aktifkan notifikasi</button></div></div>`}
 function viewEmpAbsen(){
   const log=logToday().filter(l=>l.id===myId());const t=todayISO();
   const mine=D.shift.filter(s=>s.employee===myId()&&s.start_date<=t&&s.end_date>=t);
   return `<div class="panel"><h3 class="mono">ABSEN HARI INI</h3>${dijadwalkan(myId())?'':'<div class="banner">tidak ada jadwal hari ini. absen dikunci, tapi kau tetap bisa membaca.</div>'}
-  <div class="big"><button class="b1 mono" data-clock-in2>MASUK</button><button class="b2 mono" data-clock-out2>KELUAR</button></div>
+  <div class="big"><button class="b1 mono" data-clock-in2 ${online(myId())?'disabled':''}>MASUK</button><button class="b2 mono" data-clock-out2 ${online(myId())?'':'disabled'}>KELUAR</button></div>
   <div class="mono" style="font-size:10.5px;color:var(--mut);margin-top:9px">${log.length?log.map(l=>`masuk ${l.in||'—'} · keluar ${l.out||'—'}`).join(' | '):'belum ada catatan hari ini'}</div></div>
   <div class="panel"><h3 class="mono">SHIFT SAYA HARI INI</h3>${mine.map(s=>{const d=SHIFTS.find(x=>x.id===s.shift);return `<div class="item"><div class="txt">${d?d.label:'—'}</div><div class="sub mono">${d?d.from+'–'+d.to:''}</div></div>`}).join('')||'<div class="empty">tidak ada shift hari ini</div>'}</div>
   ${viewChatBox()}`;
@@ -509,6 +526,10 @@ function bind(){
   v.querySelectorAll('[data-saveac]').forEach(b=>b.onclick=go(async()=>{const w=document.getElementById('acWarn');const np=document.getElementById('acNew').value;
     if(np.length<6){w.textContent='minimal 6 karakter.';return}
     await call('/auth/v1/user',{method:'PUT',body:{password:np}});w.textContent='sandi tersimpan.'}));
+  v.querySelectorAll('[data-notif]').forEach(b=>b.onclick=async()=>{
+    try{const p=await Notification.requestPermission();buzz([40]);
+      if(p==='granted'){notify('Notifikasi aktif','Kau akan diberi tahu soal absen, chat, dan permintaan tukar.')}
+    }catch(e){err=e.message}render()});
   const ff=document.getElementById('fFile'),fc=document.getElementById('fCam');
   if(ff)ff.onchange=()=>{if(ff.files[0]){pendingFile=ff.files[0];render()}};
   if(fc)fc.onchange=()=>{if(fc.files[0]){pendingFile=fc.files[0];render()}};
@@ -530,6 +551,31 @@ function bind(){
   v.querySelectorAll('[data-send]').forEach(b=>b.onclick=()=>kirim());
   const ms=document.getElementById('msgs');if(ms)ms.scrollTop=ms.scrollHeight;
 }
+  let seen={msg:'',req:''};
+try{seen=JSON.parse(localStorage.getItem('hubtim_seen')||'{}')}catch(e){seen={msg:'',req:''}}
+async function poll(){
+  if(!sess||!prof)return;
+  try{
+    const m=await db.get('messages','select=id,sender&order=created_at.desc&limit=1');
+    if(m&&m[0]){
+      if(seen.msg&&m[0].id!==seen.msg&&m[0].sender!==myId()){
+        buzz([90,60,90]);notify('Pesan baru',(empOf(m[0].sender)||{}).full_name||'Tim');
+        if(tab==='dash'||tab==='absen')render();
+      }
+      seen.msg=m[0].id;localStorage.setItem('hubtim_seen',JSON.stringify(seen));
+    }
+    if(isAdmin()){
+      const r=await db.get('swap_requests','select=id,employee&order=created_at.desc&limit=1');
+      if(r&&r[0]){
+        if(seen.req&&r[0].id!==seen.req){
+          buzz([120,70,120]);notify('Permintaan tukar',(empOf(r[0].employee)||{}).full_name||'Karyawan');render();
+        }
+        seen.req=r[0].id;localStorage.setItem('hubtim_seen',JSON.stringify(seen));
+      }
+    }
+  }catch(e){}
+}
+setInterval(poll,25000);
 async function boot(){
   try{sess=JSON.parse(localStorage.getItem(SSK)||'null')}catch(e){sess=null}
   if(sess&&sess.at){try{await loadProf();tab=isAdmin()?'dash':'absen'}catch(e){sess=null;localStorage.removeItem(SSK)}}
