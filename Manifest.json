@@ -1,0 +1,16 @@
+{
+  "name": "A'm Stream — Hub Tim",
+  "short_name": "A'm Stream",
+  "description": "Panel tim A'm Stream: absen, jadwal, tugas, pengumuman.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#04080f",
+  "theme_color": "#1e90ff",
+  "lang": "id",
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
